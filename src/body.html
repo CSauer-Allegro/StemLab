@@ -1,0 +1,180 @@
+<div id="app">
+  <header id="menubar">
+    <div id="brand">Stem<span>Lab</span><small id="verBadge">Player · v__VERSION__</small></div>
+    <button id="openBtn" class="primary" title="Open stems or a practice pack (O)">📂 Open</button>
+    <button id="demoBtn" title="Load a short demo song">🎵 Demo</button>
+    <button id="savePackBtn" disabled title="Save stems + your settings as one .stemlab file">💾 Save pack</button>
+    <button id="exportBtn" disabled title="Save what you hear as a WAV file">⬇ Export mix</button>
+    <div class="sep"></div>
+    <div id="songTitle"></div>
+    <div class="grow"></div>
+    <span id="practiceTime" title="Time with the music playing today">⏱ 0 min today</span>
+    <button id="installBtn" title="Install StemLab as an app">⬇ Install</button>
+    <button id="helpBtn" title="Help and keyboard shortcuts (?)">❓ Help</button>
+    <input id="fileIn" type="file" multiple accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.aif,.aiff,.webm,.stemlab,.zip" hidden>
+  </header>
+
+  <section id="transport">
+    <button id="homeBtn" title="Back to start / loop start (Home)">⏮</button>
+    <button id="playBtn" class="primary" title="Play / pause (Space)">▶</button>
+    <div id="lcd">0:00.0 / 0:00.0</div>
+    <div class="group" title="Speed changes tempo but keeps the pitch">
+      <span class="lbl">Speed</span>
+      <button id="slowerBtn" title="Slower 5% (↓)">−</button>
+      <input id="speedRange" type="range" min="25" max="150" step="1" value="100" aria-label="Speed">
+      <button id="fasterBtn" title="Faster 5% (↑)">+</button>
+      <span id="speedVal" class="val">100%</span>
+      <button class="sp" data-sp="50">50</button><button class="sp" data-sp="75">75</button><button class="sp" data-sp="100">100</button>
+    </div>
+    <div class="group" title="Shift the key up or down without changing speed">
+      <span class="lbl">Key</span>
+      <button id="keyDownBtn" title="Down a half step">♭</button>
+      <span id="keyVal" class="val" style="min-width:28px">0</span>
+      <button id="keyUpBtn" title="Up a half step">♯</button>
+    </div>
+    <div class="group">
+      <span class="lbl">Loop</span>
+      <button id="setABtn" title="Set loop start at the playhead (A)">A</button>
+      <button id="setBBtn" title="Set loop end at the playhead (B)">B</button>
+      <button id="loopBtn" title="Loop on/off (L)">🔁 Loop</button>
+      <button id="zoomBtn" title="Zoom in on the loop (Z)">🔍</button>
+    </div>
+    <div class="group">
+      <button id="countBtn" title="Count-in clicks before playing (C)">🥢 Count-in</button>
+      <span class="lbl">BPM</span><input id="bpmIn" type="number" min="30" max="300" step="1" value="100" aria-label="Song tempo in BPM">
+      <button id="tapBtn" title="Tap along to the beat to find the BPM (T)">Tap</button>
+    </div>
+  </section>
+
+  <div id="main">
+    <aside id="side">
+      <div class="sec">
+        <h3>My part</h3>
+        <select id="myPart" aria-label="Which part do you play?"><option value="-1">— pick your part —</option></select>
+        <div class="row" style="margin-top:8px">
+          <div class="seg grow" id="modeSeg">
+            <button data-mode="full" class="on" title="Everything at normal volume (N)">Full mix</button>
+            <button data-mode="focus" title="Your part loud, the band quieter (F)">Focus</button>
+            <button data-mode="along" title="Your part removed: you play it! (P)">Play-along</button>
+          </div>
+        </div>
+        <div class="tip" id="modeTip">Pick your part, then choose <b>Focus</b> to learn it or <b>Play-along</b> to perform it with the band.</div>
+      </div>
+      <div class="sec">
+        <h3>Loop</h3>
+        <div class="row"><span class="lbl" style="width:16px">A</span><button class="nudge" data-k="a" data-d="-0.1">−</button><span id="loopAVal" class="grow" style="text-align:center">–</span><button class="nudge" data-k="a" data-d="0.1">+</button></div>
+        <div class="row"><span class="lbl" style="width:16px">B</span><button class="nudge" data-k="b" data-d="-0.1">−</button><span id="loopBVal" class="grow" style="text-align:center">–</span><button class="nudge" data-k="b" data-d="0.1">+</button></div>
+        <div class="row"><button id="clearLoopBtn" class="grow">Clear loop</button></div>
+        <div class="tip">Drag across the waveform to pick a loop. Click to jump there.</div>
+      </div>
+      <div class="sec">
+        <h3>Speed trainer</h3>
+        <div class="row"><label for="trStart">Start at</label><input id="trStart" type="number" min="25" max="150" value="70"><span class="lbl">%</span></div>
+        <div class="row"><label for="trStep">Add</label><input id="trStep" type="number" min="1" max="25" value="5"><span class="lbl">%</span></div>
+        <div class="row"><label for="trEvery">Every</label><input id="trEvery" type="number" min="1" max="20" value="2"><span class="lbl">loops</span></div>
+        <div class="row"><label for="trTarget">Stop at</label><input id="trTarget" type="number" min="25" max="150" value="100"><span class="lbl">%</span></div>
+        <div class="row"><button id="trainerBtn" class="grow">🏋️ Speed trainer: off</button></div>
+        <div id="trainerStatus"></div>
+      </div>
+      <div class="sec">
+        <h3>Notes</h3>
+        <div id="teacherNote" class="note" hidden></div>
+        <textarea id="notesIn" placeholder="Your notes (saved in the pack)…"></textarea>
+      </div>
+    </aside>
+
+    <main id="stage">
+      <div id="lanes" hidden>
+        <div id="heads"><div class="ruler"><span class="lbl" id="stemCount"></span></div></div>
+        <div id="waveBox"><canvas id="waveCv"></canvas><canvas id="overCv"></canvas></div>
+      </div>
+      <div id="countBig"></div>
+      <div id="empty">
+        <div class="card">
+          <h2>🎚️ Practise with the band, minus you</h2>
+          <p>Open the <b>stems</b> of a song (separate audio files for guitar, bass, drums, vocals…) or a <b>.stemlab</b> practice pack from your teacher.</p>
+          <div class="big">
+            <button class="primary" id="emptyOpen">📂 Open stems or pack</button>
+            <button id="emptyDemo">🎵 Try the demo</button>
+          </div>
+          <p class="lbl">Tip: select all the stem files at once — or drag them onto this page.<br>Your files stay on this computer. Nothing is uploaded.</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <footer id="status">
+    <span id="sound" title="Sound status">🔈 Sound: tap ▶ to start</span>
+    <button id="beepBtn" title="Play a test beep">Test sound</button>
+    <span id="msg"></span>
+    <span class="lbl" id="engineInfo"></span>
+  </footer>
+</div>
+
+<div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="box">
+    <h2 id="helpTitle">🎚️ StemLab Player — quick guide</h2>
+    <h3>1 · Load a song</h3>
+    <ul>
+      <li><b>📂 Open</b> → pick a <b>.stemlab</b> pack from your teacher, <i>or</i> select all the stem files (MP3, WAV, M4A) at once.</li>
+      <li>Or drag the files onto the page. Want to try it first? Hit <b>🎵 Demo</b>.</li>
+    </ul>
+    <h3>2 · Pick your part and a mode</h3>
+    <ul>
+      <li><b>Full mix</b> — everything normal. Good for listening.</li>
+      <li><b>Focus</b> — your part loud, the band turned down. Use it while you're still <i>learning</i> the part.</li>
+      <li><b>Play-along</b> — your part disappears. The band is waiting for you. No pressure. 😎</li>
+      <li><b>M</b> mutes one track, <b>S</b> solos it (hear only that one). The slider sets its volume.</li>
+    </ul>
+    <h3>3 · Practise smart</h3>
+    <ul>
+      <li><b>Loop the hard part:</b> drag across the waveform over the tricky 4 bars → <b>🔁 Loop</b>. Use <b>🔍</b> to zoom in and the <b>−/+</b> buttons to trim it.</li>
+      <li><b>Slow it down:</b> speed changes the tempo, not the pitch. 70% is a great place to start.</li>
+      <li><b>Speed trainer:</b> loop on, then e.g. start 70%, add 5% every 2 loops, stop at 100%. It speeds up only after you've survived the loop twice.</li>
+      <li><b>Count-in:</b> set the song's BPM (or <b>Tap</b> along to the beat 4+ times), turn on <b>🥢 Count-in</b>, and you get 4 clicks before the music starts.</li>
+      <li><b>Key:</b> ♭/♯ shift the song by half steps. Song tuned down a half step (E♭ tuning)? Press <b>♯</b> once and play it in standard tuning.</li>
+      <li><b>⬇ Export mix:</b> saves what you hear (your mode, speed and key) as a WAV — e.g. a Play-along track with a count-in for your phone.</li>
+    </ul>
+    <h3>Keyboard shortcuts</h3>
+    <div class="keys">
+      <span><kbd>Space</kbd></span><span>Play / pause</span>
+      <span><kbd>←</kbd> <kbd>→</kbd></span><span>Back / forward 5 s (with <kbd>Shift</kbd>: 1 s)</span>
+      <span><kbd>↑</kbd> <kbd>↓</kbd></span><span>Speed +5% / −5%</span>
+      <span><kbd>A</kbd> <kbd>B</kbd></span><span>Set loop start / end at the playhead</span>
+      <span><kbd>L</kbd> · <kbd>Z</kbd></span><span>Loop on/off · zoom to loop</span>
+      <span><kbd>Home</kbd></span><span>Back to start (or loop start)</span>
+      <span><kbd>1</kbd>–<kbd>8</kbd></span><span>Mute track 1–8 (with <kbd>Shift</kbd>: solo)</span>
+      <span><kbd>N</kbd> <kbd>F</kbd> <kbd>P</kbd></span><span>Full mix / Focus / Play-along</span>
+      <span><kbd>C</kbd> · <kbd>T</kbd></span><span>Count-in on/off · tap tempo</span>
+      <span><kbd>?</kbd> · <kbd>Esc</kbd></span><span>This help · close</span>
+    </div>
+    <h3>Good to know</h3>
+    <ul>
+      <li>Your files never leave your computer. StemLab has no accounts and no uploads.</li>
+      <li><b>💾 Save pack</b> keeps the stems + your loop, speed, part and notes in one file you can open later or hand in.</li>
+      <li>No sound? Click <b>Test sound</b> at the bottom, check the volume, and on a Mac make sure the right output is chosen.</li>
+    </ul>
+    <div class="btns"><button class="primary" data-close>Got it</button></div>
+  </div>
+</div>
+
+<div class="modal" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+  <div class="box" style="max-width:460px">
+    <h2 id="exportTitle">⬇ Export mix (WAV)</h2>
+    <p class="lbl">Saves exactly what you hear now: mutes, mode, volumes, speed <b id="exSpeed"></b> and key <b id="exKey"></b>.</p>
+    <div class="row"><label><input type="radio" name="exRange" value="all" checked> Whole song</label></div>
+    <div class="row"><label><input type="radio" name="exRange" value="loop" id="exLoopRadio"> The loop, repeated</label><input id="exRepeats" type="number" min="1" max="20" value="4"><span class="lbl">times</span></div>
+    <div class="row"><label><input type="checkbox" id="exCount"> Start with a count-in (uses the BPM)</label></div>
+    <div class="progress" id="exProg" hidden><div></div></div>
+    <div class="lbl" id="exInfo"></div>
+    <div class="btns"><button data-close>Cancel</button><button class="primary" id="exGo">Export</button></div>
+  </div>
+</div>
+
+<div class="modal" id="installModal" role="dialog" aria-modal="true" aria-labelledby="installTitle">
+  <div class="box" style="max-width:480px">
+    <h2 id="installTitle">⬇ Install StemLab</h2>
+    <div id="installText"></div>
+    <div class="btns"><button class="primary" data-close>OK</button></div>
+  </div>
+</div>
