@@ -1,5 +1,5 @@
 // StemLab service worker: network first (always newest when online), cache fallback (works offline).
-const CACHE = 'stemlab-v0.1.0';
+const CACHE = 'stemlab-v0.2.0';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
@@ -11,7 +11,10 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
-      const net = await Promise.race([fetch(req), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]);
+      // pages: give up after 8 s and use the saved copy; big files (AI runtime) may take longer
+      const net = req.mode === 'navigate'
+        ? await Promise.race([fetch(req), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))])
+        : await fetch(req);
       if (net && net.ok) cache.put(req, net.clone());
       return net;
     } catch (err) {

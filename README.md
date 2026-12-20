@@ -8,6 +8,7 @@ Practise with the band, minus you. Open the **stems** of a song (separate audio 
 - **A–B loop**, zoom, **speed trainer**, **count-in** with tap tempo
 - **Export** what you hear as WAV (with count-in and loop repeats)
 - **Practice packs** (.stemlab): stems + loop, speed, part and notes in one file
+- **✂️ Split** a full song (MP3/WAV) into 6 stems (guitar, piano, bass, drums, vocals, other) or 4 stems — on your own computer with an AI model (Demucs). The model downloads once (56–85 MB); best in Chrome/Edge with WebGPU.
 
 No install, no accounts, nothing uploaded — files stay on the device. Works in Chrome, Edge and Safari on MacBooks, Chromebooks, Windows and iPads.
 

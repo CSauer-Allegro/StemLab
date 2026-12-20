@@ -5,6 +5,7 @@
     <button id="demoBtn" title="Load a short demo song">🎵 Demo</button>
     <button id="savePackBtn" disabled title="Save stems + your settings as one .stemlab file">💾 Save pack</button>
     <button id="exportBtn" disabled title="Save what you hear as a WAV file">⬇ Export mix</button>
+    <button id="splitBtn" hidden title="Split this full mix into stems (guitar, bass, drums…)">✂️ Split</button>
     <div class="sep"></div>
     <div id="songTitle"></div>
     <div class="grow"></div>
@@ -89,6 +90,16 @@
         <div id="waveBox"><canvas id="waveCv"></canvas><canvas id="overCv"></canvas></div>
       </div>
       <div id="countBig"></div>
+      <div id="mixCard" class="mixcard" hidden role="region" aria-label="Full mix loaded">
+        <h3>🎧 This is a full mix</h3>
+        <p>Everything is in one recording, so there's nothing to mute or solo yet. Speed, key and loop already work.</p>
+        <div class="row wrap">
+          <button class="primary" id="mcSplit">✂️ Split it into stems here</button>
+          <button id="mcOther">Other ways to split</button>
+          <button id="mcClose">Just practise with it</button>
+        </div>
+        <p class="lbl">Splitting runs on this computer — nothing is uploaded. Best on a laptop with Chrome or Edge.</p>
+      </div>
       <div id="empty">
         <div class="card">
           <h2>🎚️ Practise with the band, minus you</h2>
@@ -97,6 +108,7 @@
             <button class="primary" id="emptyOpen">📂 Open stems or pack</button>
             <button id="emptyDemo">🎵 Try the demo</button>
           </div>
+          <p>Only have the whole song (one MP3)? Open it anyway — StemLab can <b>split it into stems</b> for you.</p>
           <p class="lbl">Tip: select all the stem files at once — or drag them onto this page.<br>Your files stay on this computer. Nothing is uploaded.</p>
         </div>
       </div>
@@ -176,5 +188,48 @@
     <h2 id="installTitle">⬇ Install StemLab</h2>
     <div id="installText"></div>
     <div class="btns"><button class="primary" data-close>OK</button></div>
+  </div>
+</div>
+
+<div class="modal" id="splitModal" role="dialog" aria-modal="true" aria-labelledby="splitTitle">
+  <div class="box" style="max-width:560px">
+    <h2 id="splitTitle">✂️ Split into stems</h2>
+    <p class="lbl">An AI model separates the song into instruments, right here on this computer. Nothing is uploaded.</p>
+    <h3>Which stems?</h3>
+    <div class="row"><label><input type="radio" name="spModel" value="htdemucs_6s" checked> <b>6 stems</b> — guitar, piano, bass, drums, vocals, other <span class="lbl">(56 MB download, once)</span></label></div>
+    <div class="row"><label><input type="radio" name="spModel" value="htdemucs"> <b>4 stems</b> — vocals, drums, bass, other <span class="lbl">(85 MB, once; guitar ends up in "other")</span></label></div>
+    <h3>Options</h3>
+    <div class="row"><label><input type="checkbox" id="spExtra"> Extra quality (about 2× slower)</label></div>
+    <div class="row"><label><input type="checkbox" id="spDrop" checked> Skip stems that are almost silent (e.g. no piano in the song)</label></div>
+    <div class="devinfo" id="spDevice">Checking this computer…</div>
+    <div class="progress" id="spProg" hidden><div></div></div>
+    <div id="spStatus" class="lbl" aria-live="polite"></div>
+    <p class="lbl">Only split music you own or are allowed to use in class. Keep the stems private (your computer, Canvas).</p>
+    <div class="btns"><button id="spHelp">Other ways to split</button><button id="spCancel" data-close>Cancel</button><button class="primary" id="spGo">Start splitting</button></div>
+  </div>
+</div>
+
+<div class="modal" id="splitHelpModal" role="dialog" aria-modal="true" aria-labelledby="splitHelpTitle">
+  <div class="box" style="max-width:600px">
+    <h2 id="splitHelpTitle">🧭 Other ways to split a song</h2>
+    <p class="lbl">StemLab's splitter is good, but these tools are worth knowing. Afterwards, open <b>all</b> the stem files in StemLab at once.</p>
+    <h3>Ultimate Vocal Remover (UVR) — free, best quality</h3>
+    <ul>
+      <li>Runs on your own computer (Windows or Mac). Nothing is uploaded.</li>
+      <li>Pick a <b>Demucs</b> model with 4 or 6 stems, choose an output folder, click <b>Start Processing</b>.</li>
+      <li>Download only from the official UVR site or its GitHub page.</li>
+    </ul>
+    <h3>Moises or LALAL.AI — websites, easiest</h3>
+    <ul>
+      <li>Upload the song, pick the stems, download them. Free plans have limits.</li>
+      <li>They upload your song to their servers — use music you own, and not for student accounts.</li>
+    </ul>
+    <h3>Then, in StemLab</h3>
+    <ol>
+      <li>Click <b>📂 Open</b>.</li>
+      <li>Select <b>all</b> the stem files together (⌘-click on a Mac, Ctrl-click on Windows) — or drag them in together.</li>
+      <li>Pick your part, set the loop and speed, then <b>💾 Save pack</b> to share it on Canvas.</li>
+    </ol>
+    <div class="btns"><button class="primary" data-close>Got it</button></div>
   </div>
 </div>

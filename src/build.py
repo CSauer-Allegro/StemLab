@@ -5,7 +5,7 @@ Parts: app.css, body.html, stretch.js (Signalsmith Stretch, MIT, patched for fil
 """
 import argparse, base64, os, pathlib
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 HERE = pathlib.Path(__file__).parent
 
 ap = argparse.ArgumentParser()
@@ -59,6 +59,11 @@ out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
 import shutil, subprocess
 for f in (HERE / "site").iterdir():
     shutil.copy(f, out / f.name)
+# splitter assets: loaded only when someone starts a split
+sp = out / "split"
+if sp.exists(): shutil.rmtree(sp)
+shutil.copytree(HERE / "vendor" / "unblend", sp / "unblend")
+shutil.copytree(HERE / "vendor" / "ort", sp / "ort")
 sw = (out / "sw.js").read_text().replace("stemlab-v0.1.0", "stemlab-v" + VERSION); (out / "sw.js").write_text(sw)
 icons = out / "icons"; icons.mkdir(exist_ok=True)
 svg = HERE / "favicon.svg"

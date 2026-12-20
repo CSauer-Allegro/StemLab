@@ -164,8 +164,9 @@ async function loadStems(items, opt = {}) {
   if (opt.practice) applyPractice(opt.practice);
   buildLanes(); refreshAll();
   busy(false);
+  updMixUI(!opt.fromSplit);
   if (fails.length) msg("Skipped (couldn't read): " + fails.join(', '), 'err');
-  else if (stems.length === 1) msg('One track loaded — it works as a slow-downer. Separate stems let you mute parts.', 'ok');
+  else if (stems.length === 1) msg('One track loaded — a full mix. Split it into stems, or just slow it down and loop it.', 'ok');
   else if (opt.practice && S.myPart >= 0) msg(`Pack loaded: you're on ${S.stems[S.myPart].name}, ${S.mode === 'along' ? 'Play-along' : S.mode === 'focus' ? 'Focus' : 'Full mix'}, ${Math.round(S.speed * 100)}% speed. Press ▶.`, 'ok');
   else msg(`Loaded ${stems.length} stems. Pick your part on the left. 🎸`, 'ok');
 }
@@ -871,6 +872,107 @@ async function loadDemo() {
     teacherNote: 'Try this: pick Rhythm Guitar as your part → Focus. Loop bars 1–4 (drag across the first half). Then switch to Play-along and strum Am – F – C – G along with the band.' });
 }
 
+/* ---------- full mix → stems (splitter) ---------- */
+// Uses unblend (MIT) + ONNX Runtime Web (MIT), loaded only when the user starts a split.
+// Models: Demucs v4 (htdemucs / htdemucs_6s, Meta) fetched once from Hugging Face and cached by the browser.
+const STEM_LABELS = { guitar: 'Guitar', bass: 'Bass', drums: 'Drums', piano: 'Keys', vocals: 'Vocals', other: 'Other' };
+const STEM_ORDER = ['guitar', 'bass', 'drums', 'piano', 'vocals', 'other'];
+let splitJob = null;
+function isFullMix() { return S.stems.length === 1; }
+function updMixUI(showCard) {
+  $('#splitBtn').hidden = !isFullMix();
+  $('#mixCard').hidden = !(isFullMix() && showCard);
+}
+async function webgpuOK() {
+  try { if (!navigator.gpu) return false; const ad = await navigator.gpu.requestAdapter(); return !!ad; } catch (e) { return false; }
+}
+async function openSplit() {
+  if (!isFullMix()) return;
+  $('#mixCard').hidden = true;
+  $('#spProg').hidden = true; $('#spStatus').textContent = ''; $('#spGo').disabled = false; $('#spGo').textContent = 'Start splitting';
+  openModal('#splitModal');
+  const dev = $('#spDevice');
+  if (location.protocol === 'file:') { dev.innerHTML = '⚠️ The splitter needs the <b>online or installed</b> StemLab (csauer-allegro.github.io/StemLab). The offline file copy can\'t load the AI parts.'; $('#spGo').disabled = true; return; }
+  dev.textContent = 'Checking this computer…';
+  const gpu = await webgpuOK();
+  const mins = S.dur / 60;
+  dev.innerHTML = gpu
+    ? `✅ Graphics chip ready (WebGPU). A ${mins.toFixed(1)}-minute song usually takes a few minutes. Keep this tab open.`
+    : `⚠️ No WebGPU here, so the processor does the work — <b>much slower</b> (can be 10–30 minutes for a song). Chrome or Edge on a laptop is best. On a Mac, Safari needs macOS 26.`;
+  if (mins > 8) dev.innerHTML += '<br>Long song: this needs a lot of memory. Close other tabs first.';
+}
+async function startSplit() {
+  if (splitJob) return;
+  const model = document.querySelector('input[name=spModel]:checked').value;
+  const shifts = $('#spExtra').checked ? 2 : 1;
+  const dropQuiet = $('#spDrop').checked;
+  const bar = $('#spProg div'), st = $('#spStatus');
+  const say = (t, p) => { st.textContent = t; if (p != null) bar.style.width = Math.round(p * 100) + '%'; };
+  $('#spProg').hidden = false; $('#spGo').disabled = true; say('Starting…', 0.01);
+  const ctrl = new AbortController(); splitJob = ctrl;
+  let sep = null;
+  try {
+    stopPlayback(false);
+    const mod = await import(new URL('split/unblend/index.js', location.href).href);
+    const gpu = await webgpuOK();
+    let dlStart = 0;
+    sep = await mod.Separator.load(model, {
+      backend: gpu ? 'webgpu' : 'wasm', precision: 'fp16', numThreads: 1, signal: ctrl.signal,
+      wasmPaths: new URL('split/ort/', location.href).href,
+      onProgress: (phase, loaded, total, source) => {
+        if (phase === 'download') {
+          if (!dlStart) dlStart = performance.now();
+          const f = total ? loaded / total : 0;
+          say(source === 'cache' ? 'Loading the AI model from this computer…' : `Downloading the AI model (once): ${Math.round(loaded / 1e6)} of ${Math.round((total || 0) / 1e6)} MB`, 0.02 + 0.18 * f);
+        } else if (phase === 'compile') say('Preparing the AI model…', 0.21);
+      }
+    });
+    say('Reading the song…', 0.22);
+    const buf = await decode(new OfflineAudioContext(2, 44100, 44100), S.stems[0].file.bytes);
+    const t0 = performance.now();
+    const res = await sep.separate(buf, {
+      shifts, signal: ctrl.signal,
+      onProgress: p => {
+        const f = p.fraction || 0, el = (performance.now() - t0) / 1000;
+        const eta = f > 0.03 ? Math.max(0, el / f - el) : null;
+        say(`Separating… ${Math.round(f * 100)}%` + (eta != null ? ` · about ${eta > 90 ? Math.round(eta / 60) + ' min' : Math.round(eta) + ' s'} left` : ''), 0.24 + 0.7 * f);
+      }
+    });
+    say('Building the stems…', 0.95);
+    const names = Object.keys(res.stems).sort((x, y) => STEM_ORDER.indexOf(x) - STEM_ORDER.indexOf(y));
+    const items = [], skipped = [];
+    for (const name of names) {
+      const il = res.stems[name], n = il.length >> 1, mono = new Float32Array(n);
+      let peak = 0;
+      for (let i = 0; i < n; i++) { const v = (il[2 * i] + il[2 * i + 1]) * 0.5; mono[i] = v; const a = v < 0 ? -v : v; if (a > peak) peak = a; }
+      res.stems[name] = null;
+      if (dropQuiet && peak < 0.01) { skipped.push(STEM_LABELS[name] || name); continue; }
+      const label = STEM_LABELS[name] || (name.charAt(0).toUpperCase() + name.slice(1));
+      items.push({ name: label + '.wav', label, role: name === 'piano' ? 'keys' : name, bytes: encodeWav([mono], 44100), type: 'audio/wav' });
+    }
+    try { await sep.unload(); } catch (e) {}
+    sep = null;
+    const secs = Math.round((performance.now() - t0) / 1000);
+    const keep = { title: S.title, bpm: S.bpm, beats: S.beats, notes: S.notes, teacherNote: S.teacherNote };
+    closeModals();
+    await loadStems(items, Object.assign(keep, { keepOrder: true, fromSplit: true }));
+    msg(`Split into ${items.length} stems in ${secs > 90 ? Math.round(secs / 60) + ' min' : secs + ' s'}${skipped.length ? ' (skipped silent: ' + skipped.join(', ') + ')' : ''}. 💾 Save pack to keep them.`, 'ok');
+  } catch (e) {
+    console.error(e);
+    const aborted = ctrl.signal.aborted;
+    const m = String(e && e.message || e);
+    let help = m;
+    if (/fetch|network|Failed to fetch|download/i.test(m)) help = "Couldn't download the AI model. Check the internet connection — a school network may block huggingface.co. Try at home, or use another way to split.";
+    else if (/memory|allocation|OOM/i.test(m)) help = 'Ran out of memory. Close other tabs, try a shorter song, or choose 4 stems.';
+    say(aborted ? 'Cancelled.' : 'Split failed: ' + help, 0);
+    $('#spGo').disabled = false; $('#spGo').textContent = 'Try again';
+  } finally {
+    if (sep) { try { await sep.unload(); } catch (e) {} }
+    splitJob = null;
+  }
+}
+function cancelSplit() { if (splitJob) splitJob.abort(); }
+
 /* ---------- tap tempo ---------- */
 let taps = [];
 function tap() {
@@ -893,7 +995,7 @@ setInterval(() => { if (S.playing && ac && ac.state === 'running') { if (practic
 /* ---------- modals ---------- */
 function openModal(id) { const m = $(id); m.classList.add('open'); const b = m.querySelector('.btns .primary') || m.querySelector('button'); if (b) b.focus({ preventScroll: true }); m.querySelector('.box').scrollTop = 0; }
 function closeModals() { $$('.modal.open').forEach(m => m.classList.remove('open')); }
-$$('.modal').forEach(m => { m.addEventListener('click', e => { if (e.target === m || e.target.hasAttribute('data-close')) closeModals(); }); });
+$$('.modal').forEach(m => { m.addEventListener('click', e => { if (e.target === m && m.id === 'splitModal' && splitJob) return; if (e.target === m || e.target.hasAttribute('data-close')) { if (m.id === 'splitModal') cancelSplit(); closeModals(); } }); });
 
 /* ---------- install ---------- */
 let installEvt = null;
@@ -917,6 +1019,10 @@ const pick = () => { fileIn.value = ''; fileIn.click(); };
 $('#openBtn').onclick = pick; $('#emptyOpen').onclick = pick;
 fileIn.onchange = () => { ensureAC(); loadFiles(fileIn.files); };
 $('#demoBtn').onclick = () => { ensureAC(); loadDemo(); }; $('#emptyDemo').onclick = $('#demoBtn').onclick;
+$('#splitBtn').onclick = openSplit; $('#mcSplit').onclick = openSplit; $('#spGo').onclick = startSplit;
+$('#mcOther').onclick = () => { $('#mixCard').hidden = true; openModal('#splitHelpModal'); };
+$('#spHelp').onclick = () => { if (splitJob) return; closeModals(); openModal('#splitHelpModal'); };
+$('#mcClose').onclick = () => { $('#mixCard').hidden = true; msg('Tip: ✂️ Split (top bar) is there whenever you want stems.'); };
 $('#savePackBtn').onclick = savePack; $('#exportBtn').onclick = openExport; $('#exGo').onclick = doExport;
 $('#helpBtn').onclick = () => openModal('#helpModal'); $('#installBtn').onclick = install; $('#beepBtn').onclick = beep;
 $('#playBtn').onclick = togglePlay; $('#homeBtn').onclick = goHome;
@@ -960,7 +1066,7 @@ window.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;            // leave ⌘/Ctrl/⌥ shortcuts to the browser & OS
   const tag = (e.target.tagName || '').toLowerCase();
   if (tag === 'textarea' || (tag === 'input' && !['range', 'checkbox', 'radio'].includes(e.target.type)) || tag === 'select') return;
-  if ($('.modal.open')) { if (e.key === 'Escape') closeModals(); return; }
+  if ($('.modal.open')) { if (e.key === 'Escape') { if ($('#splitModal.open')) cancelSplit(); closeModals(); } return; }
   const k = e.key;
   if (k === ' ') { e.preventDefault(); if (tag === 'button' || tag === 'input') e.target.blur(); if (!e.repeat) togglePlay(); }
   else if (k === 'ArrowLeft' || k === 'ArrowRight') { if (tag === 'input') return; e.preventDefault(); seek(livePos() + (k === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1 : 5)); }
@@ -985,7 +1091,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) updS
 if ('launchQueue' in window) launchQueue.setConsumer(async p => { if (p.files && p.files.length) { const fs = []; for (const h of p.files) fs.push(await h.getFile()); ensureAC(); loadFiles(fs); } });
 
 // test hooks
-window.stemlab = { S, play, pause, seek, setSpeed, setSemis, setLoop, toggleLoop, setMode, loadDemo, loadFiles, loadPack, savePack, doExport, openExport, zipStore, unzip, livePos, get node() { return node; }, version: VERSION, edition: EDITION, teacher: TEACHER };
+window.stemlab = { S, openSplit, startSplit, cancelSplit, play, pause, seek, setSpeed, setSemis, setLoop, toggleLoop, setMode, loadDemo, loadFiles, loadPack, savePack, doExport, openExport, zipStore, unzip, livePos, get node() { return node; }, version: VERSION, edition: EDITION, teacher: TEACHER };
 
 showPractice(); updSound(); refreshAll(); layout();
 if (TEACHER) $('#verBadge').textContent = 'Player · v' + VERSION + ' · teacher';
